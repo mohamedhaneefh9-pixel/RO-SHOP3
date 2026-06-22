@@ -7,7 +7,7 @@ const nodemailer = require('nodemailer');
 const crypto = require('crypto');
 const https = require('https');
 
-const app = report = express();
+const app = express();
 const PORT = process.env.PORT || 3000;
 
 // Middleware
@@ -577,7 +577,11 @@ app.post(['/orders', '/api/orders'], async (req, res) => {
     const newOrder = new Order(orderData);
     
     // Save to primary MongoDB database first
-    await newOrder.save();
+    const savedOrder = await newOrder.save();
+
+    console.log("========== ORDER SAVED ==========");
+    console.log(savedOrder);
+    console.log("MongoDB _id:", savedOrder._id);
     console.log(`[MongoDB Audit] SUCCESS: Order saved to MongoDB: ${orderId}`);
 
     // Asynchronously trigger Google Sheets upload & Gmail notifications in the background
@@ -588,8 +592,19 @@ app.post(['/orders', '/api/orders'], async (req, res) => {
 
     return res.status(201).json({ success: true, orderId, order: newOrder });
   } catch (err) {
-    console.error('[MongoDB Audit] Place order error:', err.message);
-    return res.status(500).json({ error: 'Internal server error.' });
+    console.error("========== ORDER SAVE ERROR ==========");
+    console.error(err);
+    console.error(err.stack);
+
+    if (err.errors) {
+      console.error("Validation Errors:", err.errors);
+    }
+
+    return res.status(500).json({
+      success: false,
+      error: err.message,
+      stack: process.env.NODE_ENV === "development" ? err.stack : undefined
+    });
   }
 });
 
